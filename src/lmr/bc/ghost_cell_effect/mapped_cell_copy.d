@@ -751,6 +751,7 @@ public:
         nitems += nspecies*2; // for massf and rho_s
         version(MHD) { nitems += 5; }
         version(turbulence) { nitems += myConfig.turb_model.nturb; }
+        version(shock_fn_for_turb) { nitems += 1; }
 
         version(complex_numbers) {
             nitems *= 2;

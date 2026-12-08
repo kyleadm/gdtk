@@ -3032,13 +3032,12 @@ void sinha_shock_sensor()
                 // first calculate the gradient of the scalar shock function
                 Vector3 gradssf = Vector3(0.0, 0.0, 0.0); // initialization
                 foreach (i, face; cell.iface) {
-                    gradssf += face.fs.ssf * cell.outsign[i] * face.n;
+                    gradssf += face.fs.ssf * cell.outsign[i] * face.n * face.length;
                 }
-                gradssf /= cell.volume[0];
+                gradssf /= cell.areaxy[0];
                 // second calculate shock sensor
                 const number xsi = dot(cell.fs.vel, gradssf);
-                cell.fs.S = (fabs(xsi) - xsi)/(2. * fabs(xsi)) * (0.5 - 0.5 * tanh(4. * (2. * cell.fs.ssf^^3 - c1) / c2));
-
+                cell.fs.S = (xsi.re < 0.0) ? (0.5 - 0.5 * tanh(4. * (2. * cell.fs.ssf^^3 - c1) / c2)) : to!number(0.0);
             }
             blk.shock_cells_to_faces();
         }

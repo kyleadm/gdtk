@@ -1648,7 +1648,7 @@ void initPreconditioner()
             foreach (blk; localFluidBlocks) { blk.initialize_jacobian(0, nkCfg.preconditionerPerturbation); }
             break;
         case PreconditionerType.ilu:
-            foreach (blk; localFluidBlocks) { blk.initialize_jacobian(0, nkCfg.preconditionerPerturbation, nkCfg.iluFill); }
+            foreach (blk; localFluidBlocks) { blk.initialize_jacobian(1, nkCfg.preconditionerPerturbation, nkCfg.iluFill); }
             break;
         case PreconditionerType.sgs:
             foreach (blk; localFluidBlocks) { blk.initialize_jacobian(0, nkCfg.preconditionerPerturbation); }
