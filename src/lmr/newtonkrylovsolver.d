@@ -188,6 +188,8 @@ struct NKGlobalConfig {
     double preconditionerPerturbation = 1.0e-30;
     PreconditionerType preconditioner = PreconditionerType.ilu;
     FluxCalculator fluxCalculatorForPreconditioner = FluxCalculator.adaptive_hanel_ausmdv; // same default as selected in GlobalConfig.
+    // spatial order of approximate Jacobian used in preconditioner
+    int preconditionerSpatialOrder = 0;
     // ILU setting
     int iluFill = 0;
     // sub iterations for preconditioners
@@ -266,6 +268,7 @@ struct NKGlobalConfig {
         else {
             fluxCalculatorForPreconditioner = flux_calculator_from_name(fString);
         }
+        preconditionerSpatialOrder = getJSONint(jsonData, "preconditioner_spatial_order", preconditionerSpatialOrder);
         iluFill = getJSONint(jsonData, "ilu_fill", iluFill);
         preconditionerSubIterations = getJSONint(jsonData, "preconditioner_sub_iterations", preconditionerSubIterations);
         useTaperedBlending = getJSONbool(jsonData, "use_tapered_blending", useTaperedBlending);
@@ -846,6 +849,18 @@ void readNewtonKrylovConfig()
                          nkCfg.numberOfPhases, nkCfg.phaseChangesAtRelativeResidual.length);
         errMsg ~= "       We expect at least (number of phases) - 1 entries in phase_changes_at_relative_residual list.\n";
         errMsg ~= "       These entries are the relative residual at which to change from one phase to the next.\n";
+        throw new Error(errMsg);
+    }
+
+    // enforce valid preconditioner spatial order
+    if (cfg.is_master_task &&
+        (nkCfg.preconditionerSpatialOrder < 0 ||
+         nkCfg.preconditionerSpatialOrder > 1)) {
+        string errMsg;
+        errMsg ~= "\n";
+        errMsg ~= format("ERROR: preconditioner_spatial_order = %d\n",
+                         nkCfg.preconditionerSpatialOrder);
+        errMsg ~= "       Valid values for preconditioner_spatial_order are 0 (compact stencil) and 1 (first-order stencil).\n";
         throw new Error(errMsg);
     }
 
@@ -1645,13 +1660,13 @@ void initPreconditioner()
         // initialize the flow Jacobians used as local precondition matrices for GMRES
         final switch (nkCfg.preconditioner) {
         case PreconditionerType.jacobi:
-            foreach (blk; localFluidBlocks) { blk.initialize_jacobian(0, nkCfg.preconditionerPerturbation); }
+            foreach (blk; localFluidBlocks) { blk.initialize_jacobian(nkCfg.preconditionerSpatialOrder, nkCfg.preconditionerPerturbation); }
             break;
         case PreconditionerType.ilu:
-            foreach (blk; localFluidBlocks) { blk.initialize_jacobian(0, nkCfg.preconditionerPerturbation, nkCfg.iluFill); }
+            foreach (blk; localFluidBlocks) { blk.initialize_jacobian(nkCfg.preconditionerSpatialOrder, nkCfg.preconditionerPerturbation, nkCfg.iluFill); }
             break;
         case PreconditionerType.sgs:
-            foreach (blk; localFluidBlocks) { blk.initialize_jacobian(0, nkCfg.preconditionerPerturbation); }
+            foreach (blk; localFluidBlocks) { blk.initialize_jacobian(nkCfg.preconditionerSpatialOrder, nkCfg.preconditionerPerturbation); }
             break;
         case PreconditionerType.diagonal:
             foreach (blk; localFluidBlocks) { blk.initialize_jacobian(-1, nkCfg.preconditionerPerturbation); }
