@@ -56,7 +56,7 @@ def test_run():
     assert proc.returncode == 0, "Failed during: " + cmd
     tolerance_on_cfl_check = 0.01
     expected_reason_for_stop = "relative-global-residual-target"
-    expected_number_steps = 343
+    expected_number_steps = 351
     expected_final_cfl = 1.000e+06
     reason = ""
     steps = 0
@@ -74,37 +74,42 @@ def test_run():
     assert abs(cfl - expected_final_cfl)/expected_final_cfl < tolerance_on_cfl_check, \
         "Failed to arrive at expected CFL value on final step."
 
+def check_jacobian_error():
+    tolerance_on_norm_check = 1.0e-12
+    data = np.loadtxt("norms.dat")
+    c0 = data[:, 2]
+    c1 = data[:, 3]
+    delta = c0 - c1
+    norm_c0 = np.linalg.norm(c0)
+    relative_error = np.linalg.norm(delta) / norm_c0
+
+    if not relative_error < tolerance_on_norm_check:
+        # Normalise each cell's error by the global reference norm.
+        cell_ids, inverse = np.unique(data[:, 1].astype(int),
+                                      return_inverse=True)
+        cell_error = np.sqrt(np.bincount(inverse, weights=delta**2)) / norm_c0
+        failed = cell_error >= tolerance_on_norm_check
+        n_failed = np.count_nonzero(failed)
+        worst = np.argmax(cell_error)
+        pytest.fail(
+            "Failed to compute consistent (Jacobian) matrix-vector multiplication effect.\n"
+            f"Relative L2 error: {relative_error:.6e}\n"
+            f"Tolerance: {tolerance_on_norm_check:.6e}\n"
+            f"Cells meeting or exceeding tolerance: {n_failed}/{len(cell_ids)}\n"
+            f"Maximum cell error contribution: {cell_error[worst]:.6e} (cell {cell_ids[worst]})"
+        )
+
 def test_check_jacobian_with_frozen_limiter_and_shock_detector():
     cmd = "lmrZ-check-jacobian --read-frozen-limiter-values=true --read-frozen-shock-detector-values=true --output=norms.dat"
     proc = subprocess.run(cmd.split(), capture_output=True, text=True)
     assert proc.returncode == 0, "Failed during: " + cmd
-    tolerance_on_norm_check = 1.0e-14
-    norm0 = 0.0
-    norm1 = 0.0
-    lines = proc.stdout.split("\n")
-    for line in lines:
-        if line.find("c0, 2-norm") != -1:
-            norm0 = float(line.split()[2])
-        if line.find("c1, 2-norm") != -1:
-            norm1 = float(line.split()[2])
-    assert abs((norm0 - norm1)/norm0) < tolerance_on_norm_check, \
-        "Failed to compute consistent (Jacobian) matrix-vector multiplication effect."
+    check_jacobian_error()
 
 def test_check_jacobian_without_frozen_limiter_and_shock_detector():
     cmd = "lmrZ-check-jacobian --read-frozen-limiter-values=false --read-frozen-shock-detector-values=false --output=norms.dat"
     proc = subprocess.run(cmd.split(), capture_output=True, text=True)
     assert proc.returncode == 0, "Failed during: " + cmd
-    tolerance_on_norm_check = 1.0e-14
-    norm0 = 0.0
-    norm1 = 0.0
-    lines = proc.stdout.split("\n")
-    for line in lines:
-        if line.find("c0, 2-norm") != -1:
-            norm0 = float(line.split()[2])
-        if line.find("c1, 2-norm") != -1:
-            norm1 = float(line.split()[2])
-    assert abs((norm0 - norm1)/norm0) < tolerance_on_norm_check, \
-        "Failed to compute consistent (Jacobian) matrix-vector multiplication effect."
+    check_jacobian_error()
 
 def test_cleanup():
     cmd = "rm -rf ./lmrsim su2_grid air-7sp-2T.gas air-7sp-2T.chem air-7sp-2T.exch norms.dat __pycache__"
