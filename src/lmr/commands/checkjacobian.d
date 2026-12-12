@@ -192,7 +192,7 @@ int main(string[] args)
         val = rng.uniform01();
         mag += val*val;
     }
-    testVec[] = (1./mag)*testVec[]; // we have observed that a normalized test vector behaves better
+    testVec[] = (1.0/sqrt(mag))*testVec[]; // we have observed that a normalized test vector behaves better
 
     // 1c. Compute c0 = J*testVec
     double[] c0;
